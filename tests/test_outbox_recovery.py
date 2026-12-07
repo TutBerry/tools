@@ -46,6 +46,7 @@ def test_outbox_sli_counts_only_eligible_events_and_timely_publications():
     from django.test import RequestFactory
     from django.utils import timezone
     from prometheus_client.parser import text_string_to_metric_families
+
     from tutberry.metrics import metrics
 
     now = timezone.now()
