@@ -58,6 +58,12 @@ jobs:
           jq -e '[.data.activeTargets[] | select(.labels.job == "tutberry" and .health == "up")] | length == 1' evidence/prometheus-targets.json
           curl -fsS http://localhost:9090/api/v1/rules > evidence/prometheus-rules.json
           jq -e '[.data.groups[].rules[] | select(.type == "alerting") | .name] | sort == (["HighErrorRate", "SlowListingSearch", "SlowBooking", "ServiceUnreachable", "OutboxBacklog", "OutboxDelayed", "ServiceNotReady"] | sort)' evidence/prometheus-rules.json
+          # Rule evaluation defaults to one minute; wait for the first successful evaluation.
+          for i in $(seq 1 24); do
+            curl -fsS http://localhost:9090/api/v1/rules > evidence/prometheus-rules.json
+            if jq -e 'all(.data.groups[].rules[]; .health == "ok")' evidence/prometheus-rules.json; then break; fi
+            sleep 5
+          done
           jq -e 'all(.data.groups[].rules[]; .health == "ok")' evidence/prometheus-rules.json
           curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=sum(http_requests_total{route="api/listings",method="GET",status="200"})' > evidence/prometheus-search-count.json
           jq -e '.status == "success" and any(.data.result[]; (.value[1] | tonumber) >= 30)' evidence/prometheus-search-count.json
