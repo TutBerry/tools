@@ -137,6 +137,28 @@ jobs:
           wait "$lock_pid"
           test "$(cat evidence/shutdown-status.txt)" = 200
           jq -e 'has("items")' evidence/shutdown-response.json
+      - name: Verify ServiceUnreachable alert fires and resolves
+        shell: bash
+        run: |
+          set -euo pipefail
+          # API was stopped by the graceful shutdown exercise.
+          wait_alert() {
+            local expected="$1"
+            for i in $(seq 1 60); do
+              curl -fsS http://localhost:9090/api/v1/rules > "evidence/alert-$expected.json"
+              if jq -e --arg state "$expected" 'any(.data.groups[].rules[]; .name == "ServiceUnreachable" and .state == $state)' "evidence/alert-$expected.json"; then return 0; fi
+              sleep 5
+            done
+            return 1
+          }
+          wait_alert firing
+          docker compose start api
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/health
+          wait_alert inactive
       - name: Collect logs
         if: always()
         run: |
