@@ -12,6 +12,9 @@ jobs:
       OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     steps:
       - uses: actions/checkout@v4
+      - name: Test all Prometheus alert rules
+        run: |
+          docker run --rm --entrypoint /bin/promtool -v "$PWD/observability/prometheus:/rules:ro" -w /rules prom/prometheus:v2.53.0 test rules alerts.test.yml
       - name: Start nine services
         run: docker compose --profile observability up -d --build
       - name: Exercise dependency failures
