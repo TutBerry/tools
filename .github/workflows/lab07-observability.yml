@@ -96,6 +96,17 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           wait "$load_pid"
+          curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=histogram_quantile(0.95,sum by(le)(rate(http_request_duration_seconds_bucket{route="api/listings",method="GET",outcome="success"}[5m])))' > evidence/prometheus-search-p95.json
+          jq -e '.status == "success" and any(.data.result[]; (.value[1] | tonumber) >= 0 and (.value[1] | tonumber) <= 0.3)' evidence/prometheus-search-p95.json
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          samples = sorted(float(x) for x in Path('evidence/search-seconds.txt').read_text().splitlines())
+          assert len(samples) == 30
+          summary = {'samples': len(samples), 'min_seconds': samples[0], 'max_seconds': samples[-1], 'mean_seconds': sum(samples)/len(samples), 'p95_seconds': samples[math.ceil(0.95*len(samples))-1]}
+          Path('evidence/search-summary.json').write_text(json.dumps(summary, indent=2) + '\\n')
+          print(summary)
+          PY
       - name: Verify graceful shutdown with in-flight database request
         shell: bash
         run: |
