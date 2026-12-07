@@ -45,3 +45,19 @@ def test_public_probes_remain_accessible():
     client = Client()
     for path in ("/health", "/version"):
         assert client.get(path).status_code == 200
+
+
+def test_internal_error_does_not_expose_exception_details(monkeypatch, settings):
+    settings.DEBUG = False
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("internal-diagnostic-marker")
+
+    monkeypatch.setattr("tutberry.api_search.cached_search", fail)
+    response = Client(raise_request_exception=False).get(
+        "/api/listings", {"start_date": "2030-01-01", "end_date": "2030-01-02"}
+    )
+    assert response.status_code == 500
+    assert b"internal-diagnostic-marker" not in response.content
+    assert b"Traceback" not in response.content
+    assert "no-store" in response["Cache-Control"]
