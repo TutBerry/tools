@@ -50,6 +50,29 @@ jobs:
           docker compose start db
           wait_ready
           check recovered 200 ok
+          docker compose start worker
+          broker_password=$(openssl rand -hex 24)
+          echo "::add-mask::$broker_password"
+          listing=$(docker compose exec -T -e INCIDENT_PASSWORD="$broker_password" api python manage.py shell -c "import os; from django.contrib.auth.models import User; from tutberry.models import ListingRecord; from uuid import uuid4; User.objects.create_user(username='brokerexercise',password=os.environ['INCIDENT_PASSWORD'],email='brokerexercise@example.test'); print(ListingRecord.objects.create(owner_id=uuid4(),title='Broker exercise',daily_rate=500,deposit=100,status='active').id)" | tail -1)
+          docker compose stop broker
+          check broker-down 200 degraded
+          jq -e '.checks.broker.status == "degraded"' evidence/broker-down.json
+          curl -fsS -u "brokerexercise:$broker_password" -H 'Content-Type: application/json' -d "{\"listing_id\":\"$listing\",\"start_date\":\"2036-01-01\",\"end_date\":\"2036-01-02\"}" http://localhost:8080/api/bookings > evidence/broker-booking.json
+          booking=$(jq -er '.id' evidence/broker-booking.json)
+          event_state() {
+            docker compose exec -T -e EXERCISE_BOOKING="$booking" api python manage.py shell -c "import os; from tutberry.models import OutboxRecord; r=OutboxRecord.objects.get(payload__booking_id=os.environ['EXERCISE_BOOKING']); print('published' if r.published_at else 'pending')" | tail -1
+          }
+          test "$(event_state)" = pending
+          echo pending > evidence/broker-outbox-state.txt
+          docker compose start broker
+          wait_ready
+          check broker-recovered 200 ok
+          for i in $(seq 1 40); do
+            if [[ "$(event_state)" == published ]]; then break; fi
+            sleep 3
+          done
+          test "$(event_state)" = published
+          echo published >> evidence/broker-outbox-state.txt
           date -u
           for i in $(seq 1 30); do
             curl -fsS -o /dev/null -w '%{time_total}\n' 'http://localhost:8080/api/listings?start_date=2030-01-01&end_date=2030-01-02'
