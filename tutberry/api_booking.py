@@ -85,7 +85,7 @@ def create_booking(request):
             BOOKING_REJECTIONS.labels("unavailable" if "unavailable" in str(exc).lower() else "invalid_booking").inc()
             return Response(problem(409 if "unavailable" in str(exc).lower() else 400, "Conflict" if "unavailable" in str(exc).lower() else "Bad Request", str(exc)), status=409 if "unavailable" in str(exc).lower() else 400, content_type="application/problem+json")
 
-        AuditRecord.objects.create(actor_id=tenant_id, object_id=booking.id, action="booking.created")
+        AuditRecord.objects.create(actor_id=tenant_id, object_id=booking.id, action="booking.created", request_id=getattr(request, "request_id", ""))
 
     return Response(
         {"id": str(booking.id), "status": booking.status.value, "rent": str(booking.price.rent), "deposit": str(booking.price.deposit), "total": str(booking.price.total)},

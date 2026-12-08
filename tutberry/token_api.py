@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from tutberry.adapters.valkey_cache import client_for
 from tutberry.jwt_auth import issue_access_token
+from tutberry.rate_limit import limit_headers
 from tutberry.secrets import reveal_secret
 
 
@@ -29,7 +30,7 @@ def obtain_token(request):
             1, "rate:token:global",
         )
         if int(count) > 60:
-            return Response({"detail": "Too many requests"}, status=429, headers={"Retry-After": "60"})
+            return Response({"detail": "Too many requests"}, status=429, headers=limit_headers(60, 0, 60))
     except RedisError:
         return Response({"detail": "Token service unavailable"}, status=503)
     finally:

@@ -139,4 +139,5 @@ class AuditRecord(models.Model):
     actor_id = models.UUIDField()
     object_id = models.UUIDField()
     action = models.CharField(max_length=80)
+    request_id = models.CharField(max_length=128, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)

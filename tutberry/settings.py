@@ -18,6 +18,7 @@ def required(name: str) -> str:
 SECRET_KEY = required("DJANGO_SECRET_KEY")
 DATABASE_URL = required("DATABASE_URL")
 DATABASES = {"default": dj_database_url.parse(DATABASE_URL)}
+DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 2)
 if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
     raise ImproperlyConfigured("DATABASE_URL must be PostgreSQL")
 DEBUG_VALUE = os.getenv("DJANGO_DEBUG", "false").lower()

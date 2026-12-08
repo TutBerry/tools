@@ -20,6 +20,9 @@ class RequestLoggingMiddleware:
     def __call__(self, request):
         structlog.contextvars.clear_contextvars()
         request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
+        if len(request_id) > 128 or not request_id.isascii() or not all(c.isalnum() or c in "-_." for c in request_id):
+            request_id = str(uuid.uuid4())
+        request.request_id = request_id
         context = trace.get_current_span().get_span_context()
         structlog.contextvars.bind_contextvars(request_id=request_id, trace_id=format(context.trace_id, '032x') if context.is_valid else None)
         start = time.perf_counter()
