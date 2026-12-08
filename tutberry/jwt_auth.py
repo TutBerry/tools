@@ -7,13 +7,15 @@ from django.contrib.auth import get_user_model
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed
 
+from tutberry.secrets import reveal_secret
+
 
 def issue_access_token(user):
     now = int(time.time())
     return jwt.encode(
         {"sub": str(user.pk), "iat": now, "exp": now + settings.JWT_ACCESS_SECONDS,
          "iss": "tutberry", "aud": "tutberry-api", "typ": "access"},
-        settings.JWT_SIGNING_KEY, algorithm="HS256", headers={"typ": "JWT"},
+        reveal_secret(settings.JWT_SIGNING_KEY), algorithm="HS256", headers={"typ": "JWT"},
     )
 
 
@@ -22,7 +24,8 @@ class AccessTokenAuthentication(BaseAuthentication):
         parts = get_authorization_header(request).split()
         if not parts or parts[0].lower() != b"bearer":
             return None
-        if len(parts) != 2 or not settings.JWT_SIGNING_KEY:
+        key = reveal_secret(settings.JWT_SIGNING_KEY)
+        if len(parts) != 2 or len(key.encode()) < 32:
             raise AuthenticationFailed("Invalid credentials")
         try:
             token = parts[1].decode("ascii")
@@ -30,7 +33,7 @@ class AccessTokenAuthentication(BaseAuthentication):
             if header.get("typ") != "JWT" or header.get("alg") != "HS256":
                 raise ValueError("Invalid token header")
             claims = jwt.decode(
-                token, settings.JWT_SIGNING_KEY, algorithms=["HS256"],
+                token, key, algorithms=["HS256"],
                 issuer="tutberry", audience="tutberry-api",
                 options={"require": ["sub", "iat", "exp", "iss", "aud", "typ"]},
             )

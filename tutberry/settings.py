@@ -5,6 +5,8 @@ from pathlib import Path
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
+from tutberry.secrets import SecretValue
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 def required(name: str) -> str:
@@ -86,9 +88,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 
 # Production requires a dedicated credential for the metrics endpoint.
 METRICS_REQUIRE_TOKEN = os.getenv("METRICS_REQUIRE_TOKEN", "false").lower() == "true"
-METRICS_TOKEN = os.getenv("METRICS_TOKEN", "")
+METRICS_TOKEN = SecretValue(os.getenv("METRICS_TOKEN", ""))
 
 DEFAULT_EXCEPTION_REPORTER_FILTER = "tutberry.security.TutBerryExceptionReporterFilter"
 
-JWT_SIGNING_KEY = os.getenv("JWT_SIGNING_KEY", "")
+JWT_SIGNING_KEY = SecretValue(os.getenv("JWT_SIGNING_KEY", ""))
 JWT_ACCESS_SECONDS = 900

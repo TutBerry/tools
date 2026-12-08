@@ -12,13 +12,14 @@ from rest_framework.response import Response
 
 from tutberry.adapters.valkey_cache import client_for
 from tutberry.jwt_auth import issue_access_token
+from tutberry.secrets import reveal_secret
 
 
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
 def obtain_token(request):
-    if len(settings.JWT_SIGNING_KEY.encode()) < 32:
+    if len(reveal_secret(settings.JWT_SIGNING_KEY).encode()) < 32:
         return Response({"detail": "Token service unavailable"}, status=503)
     client = client_for(settings.CACHE_URL)
     try:

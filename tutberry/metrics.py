@@ -26,8 +26,10 @@ def metrics(request):
 
     from tutberry.models import OutboxRecord
 
-    if settings.METRICS_REQUIRE_TOKEN or settings.METRICS_TOKEN:
-        token = settings.METRICS_TOKEN
+    from tutberry.secrets import reveal_secret
+
+    token = reveal_secret(settings.METRICS_TOKEN)
+    if settings.METRICS_REQUIRE_TOKEN or token:
         supplied = request.headers.get("Authorization", "")
         if not token or not compare_digest(supplied.encode(), f"Bearer {token}".encode()):
             return HttpResponse(status=403)
