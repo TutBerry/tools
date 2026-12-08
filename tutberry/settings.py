@@ -57,6 +57,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "tutberry.api_errors.api_exception_handler",
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "tutberry.jwt_auth.AccessTokenAuthentication",
         "rest_framework.authentication.BasicAuthentication",
     ],
 }
@@ -88,3 +89,6 @@ METRICS_REQUIRE_TOKEN = os.getenv("METRICS_REQUIRE_TOKEN", "false").lower() == "
 METRICS_TOKEN = os.getenv("METRICS_TOKEN", "")
 
 DEFAULT_EXCEPTION_REPORTER_FILTER = "tutberry.security.TutBerryExceptionReporterFilter"
+
+JWT_SIGNING_KEY = os.getenv("JWT_SIGNING_KEY", "")
+JWT_ACCESS_SECONDS = 900

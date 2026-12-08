@@ -8,15 +8,47 @@ info:
 servers:
   - url: http://localhost:8080
 paths:
+  /api/token:
+    post:
+      operationId: obtainAccessToken
+      summary: Получить JWT на 15 минут
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              additionalProperties: false
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '200':
+          description: Access token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, token_type, expires_in]
+                properties:
+                  access_token: {type: string}
+                  token_type: {type: string, enum: [Bearer]}
+                  expires_in: {type: integer, enum: [900]}
+        '401': {description: Неверные credentials}
+        '429': {description: Превышен лимит выдачи}
+        '503': {description: Сервис выдачи недоступен}
   /api/bookings:
     post:
       operationId: createBooking
       summary: Создать заявку на аренду инструмента
       description: |
-        Требуется HTTP Basic. Стоимость рассчитывается сервером.
+        Требуется Bearer JWT или HTTP Basic (совместимость). Стоимость рассчитывается сервером.
         Собственное объявление бронировать нельзя.
       security:
         - basicAuth: []
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -107,6 +139,10 @@ paths:
                 $ref: '#/components/schemas/Problem'
 components:
   securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
     basicAuth:
       type: http
       scheme: basic

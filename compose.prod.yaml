@@ -9,6 +9,7 @@ x-app: &app
     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?required}
     DATABASE_URL: ${RUNTIME_DATABASE_URL:?restricted runtime role required}
     LOG_LEVEL: info
+    JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
     METRICS_REQUIRE_TOKEN: "true"
     METRICS_TOKEN: ${METRICS_TOKEN:-}
     BROKER_URL: ${BROKER_URL:?required}
