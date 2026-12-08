@@ -16,17 +16,17 @@ tests:
         values: '61x10'
       - series: 'service_ready'
         values: '0x10'
-      - series: 'http_request_duration_seconds_bucket{route="api/listings",method="GET",le="0.1"}'
+      - series: 'http_request_duration_seconds_bucket{route="api/listings",method="GET",outcome="success",le="0.1"}'
         values: '0+0x10'
-      - series: 'http_request_duration_seconds_bucket{route="api/listings",method="GET",le="1"}'
+      - series: 'http_request_duration_seconds_bucket{route="api/listings",method="GET",outcome="success",le="1"}'
         values: '0+100x10'
-      - series: 'http_request_duration_seconds_bucket{route="api/listings",method="GET",le="+Inf"}'
+      - series: 'http_request_duration_seconds_bucket{route="api/listings",method="GET",outcome="success",le="+Inf"}'
         values: '0+100x10'
-      - series: 'http_request_duration_seconds_bucket{route="api/bookings",method="POST",le="0.1"}'
+      - series: 'http_request_duration_seconds_bucket{route="api/bookings",method="POST",outcome="success",le="0.1"}'
         values: '0+0x10'
-      - series: 'http_request_duration_seconds_bucket{route="api/bookings",method="POST",le="1"}'
+      - series: 'http_request_duration_seconds_bucket{route="api/bookings",method="POST",outcome="success",le="1"}'
         values: '0+100x10'
-      - series: 'http_request_duration_seconds_bucket{route="api/bookings",method="POST",le="+Inf"}'
+      - series: 'http_request_duration_seconds_bucket{route="api/bookings",method="POST",outcome="success",le="+Inf"}'
         values: '0+100x10'
     alert_rule_test:
       - eval_time: 1m
@@ -106,4 +106,55 @@ tests:
               severity: warning
             exp_annotations:
               summary: ServiceNotReady
+              runbook: docs/runbooks/alerts.md
+      - eval_time: 1m
+        alertname: FastErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: FastErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: FastErrorBudgetBurn
+              runbook: docs/runbooks/alerts.md
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="400"}'
+        values: '0+10000x10'
+      - series: 'http_requests_total{status="200"}'
+        values: '0+100x10'
+      - series: 'http_requests_total{status="500"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: HighErrorRate
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: FastErrorBudgetBurn
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="400"}'
+        values: '0+10000x10'
+      - series: 'http_requests_total{status="200"}'
+        values: '0+90x10'
+      - series: 'http_requests_total{status="500"}'
+        values: '0+10x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: HighErrorRate
+              runbook: docs/runbooks/alerts.md
+      - eval_time: 6m
+        alertname: FastErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: FastErrorBudgetBurn
               runbook: docs/runbooks/alerts.md
