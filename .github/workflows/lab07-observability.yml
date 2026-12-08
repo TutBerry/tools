@@ -141,7 +141,8 @@ jobs:
           parent_id=$(openssl rand -hex 8)
           private_marker=$(openssl rand -hex 24)
           echo "::add-mask::$private_marker"
-          curl -fsS -H "Authorization: Bearer $private_marker" -H "Cookie: sessionid=$private_marker" -H "traceparent: 00-$trace_id-$parent_id-01" -H "X-Request-Id: lab07-$trace_id" 'http://localhost:8080/api/listings?start_date=2032-03-01&end_date=2032-03-02' > evidence/trace-response.json
+          test "$(curl -sS -o evidence/trace-invalid-auth.json -w '%{http_code}' -H "Authorization: Bearer $private_marker" http://localhost:8080/api/listings)" = 401
+          curl -fsS -H "Cookie: sessionid=$private_marker" -H "traceparent: 00-$trace_id-$parent_id-01" -H "X-Request-Id: lab07-$trace_id" 'http://localhost:8080/api/listings?start_date=2032-03-01&end_date=2032-03-02' > evidence/trace-response.json
           for i in $(seq 1 30); do
             if curl -fsS "http://localhost:16686/api/traces/$trace_id" > evidence/search-trace.json && jq -e --arg id "$trace_id" 'any(.data[]?; .traceID == $id and (.spans | length >= 2))' evidence/search-trace.json; then break; fi
             sleep 2
