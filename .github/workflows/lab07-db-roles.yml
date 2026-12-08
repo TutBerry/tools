@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          psql -v ON_ERROR_STOP=1 -c "SET ROLE tutberry_app; INSERT INTO tutberry_auditrecord (actor_id,object_id,action,created_at) VALUES (gen_random_uuid(),gen_random_uuid(),'test',now()); SELECT count(*) FROM tutberry_auditrecord;"
+          psql -v ON_ERROR_STOP=1 -c "SET ROLE tutberry_app; INSERT INTO tutberry_auditrecord (actor_id,object_id,action,created_at,request_id) VALUES (gen_random_uuid(),gen_random_uuid(),'test',now(),'ci-role-check'); SELECT count(*) FROM tutberry_auditrecord;"
           for statement in 'CREATE TABLE public.forbidden(id int)' 'UPDATE tutberry_auditrecord SET action = action' 'DELETE FROM tutberry_auditrecord' 'TRUNCATE tutberry_auditrecord' 'ALTER TABLE tutberry_auditrecord ADD COLUMN forbidden int'; do
             if psql -v ON_ERROR_STOP=1 -c "SET ROLE tutberry_app; $statement" > denial.log 2>&1; then
               echo "Unexpected permission: $statement"
