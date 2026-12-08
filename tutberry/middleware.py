@@ -8,7 +8,7 @@ from django.core.exceptions import RequestDataTooBig
 from django.http import JsonResponse
 from opentelemetry import trace
 
-from tutberry.metrics import DURATION, REQUESTS
+from tutberry.metrics import DURATION, IN_FLIGHT, REQUESTS
 
 structlog.configure(processors=[structlog.contextvars.merge_contextvars, structlog.processors.add_log_level, structlog.processors.TimeStamper(fmt="iso", utc=True), structlog.processors.JSONRenderer()], logger_factory=structlog.PrintLoggerFactory(), cache_logger_on_first_use=True)
 logger = structlog.get_logger()
@@ -24,7 +24,11 @@ class RequestLoggingMiddleware:
         structlog.contextvars.bind_contextvars(request_id=request_id, trace_id=format(context.trace_id, '032x') if context.is_valid else None)
         start = time.perf_counter()
         try:
-            response = self.get_response(request)
+            if request.path in {"/metrics", "/health", "/ready", "/version"}:
+                response = self.get_response(request)
+            else:
+                with IN_FLIGHT.track_inprogress():
+                    response = self.get_response(request)
         except Exception:
             logger.exception("request_failed", method=request.method, path=request.path)
             raise

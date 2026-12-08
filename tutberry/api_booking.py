@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from tutberry.adapters.sql_booking import SqlBookingRepository
 from tutberry.api_errors import problem
 from tutberry.domain.booking import BookingError
+from tutberry.metrics import BOOKING_REJECTIONS
 from tutberry.models import AuditRecord, ListingAvailabilityRecord, ListingRecord
 from tutberry.rate_limit import allow_booking
 from tutberry.services.after_commit import BookingEventNotifier
@@ -45,11 +46,13 @@ def create_booking(request):
                 id=values["listing_id"], status="active"
             )
         except ListingRecord.DoesNotExist:
+            BOOKING_REJECTIONS.labels("listing_missing").inc()
             return Response(problem(404, "Not Found", "Active listing not found"), status=404, content_type="application/problem+json")
 
         # Django's integer user ID is converted into a stable domain UUID.
         tenant_id = uuid.uuid5(uuid.NAMESPACE_URL, f"tutberry:user:{request.user.pk}")
         if listing.owner_id == tenant_id:
+            BOOKING_REJECTIONS.labels("own_listing").inc()
             return Response(problem(403, "Forbidden", "Cannot book your own listing"), status=403, content_type="application/problem+json")
         # The listing row is locked for this transaction. Owner-side calendar
         # writes must take the same lock to serialize changes with bookings.
@@ -60,6 +63,7 @@ def create_booking(request):
             end_date__gte=values["start_date"],
         ).exists()
         if blocked:
+            BOOKING_REJECTIONS.labels("blocked_dates").inc()
             return Response(
                 problem(409, "Conflict", "Selected dates are blocked by the owner"),
                 status=409,
@@ -78,6 +82,7 @@ def create_booking(request):
                 )
             )
         except BookingError as exc:
+            BOOKING_REJECTIONS.labels("unavailable" if "unavailable" in str(exc).lower() else "invalid_booking").inc()
             return Response(problem(409 if "unavailable" in str(exc).lower() else 400, "Conflict" if "unavailable" in str(exc).lower() else "Bad Request", str(exc)), status=409 if "unavailable" in str(exc).lower() else 400, content_type="application/problem+json")
 
         AuditRecord.objects.create(actor_id=tenant_id, object_id=booking.id, action="booking.created")

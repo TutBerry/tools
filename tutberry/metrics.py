@@ -54,3 +54,8 @@ READY = Gauge("service_ready", "Essential dependencies ready")
 
 OUTBOX_SLI_TOTAL = Gauge("outbox_sli_eligible", "Events older than 60 seconds in rolling 30 day window")
 OUTBOX_SLI_GOOD = Gauge("outbox_sli_timely", "Eligible events published within 60 seconds")
+
+BOOKING_REJECTIONS = Counter("booking_rejections_total", "Domain booking rejections", ["reason"])
+for reason in ("listing_missing", "own_listing", "blocked_dates", "unavailable", "invalid_booking"):
+    BOOKING_REJECTIONS.labels(reason)
+IN_FLIGHT = Gauge("http_requests_in_flight", "Requests currently being handled by this API process")
