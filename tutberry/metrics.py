@@ -25,7 +25,6 @@ def metrics(request):
     from django.utils import timezone
 
     from tutberry.models import OutboxRecord
-
     from tutberry.secrets import reveal_secret
 
     token = reveal_secret(settings.METRICS_TOKEN)
