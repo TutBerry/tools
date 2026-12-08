@@ -82,3 +82,7 @@ PROCESSED_EVENTS_TTL_HOURS = bounded_int("PROCESSED_EVENTS_TTL_HOURS", 24, 1, 16
 PROCESSING_LEASE_SECONDS = bounded_int("PROCESSING_LEASE_SECONDS", 60, 10, 600)
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+
+# Production requires a dedicated credential for the metrics endpoint.
+METRICS_REQUIRE_TOKEN = os.getenv("METRICS_REQUIRE_TOKEN", "false").lower() == "true"
+METRICS_TOKEN = os.getenv("METRICS_TOKEN", "")

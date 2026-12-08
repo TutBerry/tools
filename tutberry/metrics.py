@@ -1,6 +1,8 @@
 """Bounded HTTP metric labels."""
 import logging
+from hmac import compare_digest
 
+from django.conf import settings
 from django.db import DatabaseError
 from django.http import HttpResponse
 from prometheus_client import (
@@ -23,6 +25,12 @@ def metrics(request):
     from django.utils import timezone
 
     from tutberry.models import OutboxRecord
+
+    if settings.METRICS_REQUIRE_TOKEN or settings.METRICS_TOKEN:
+        token = settings.METRICS_TOKEN
+        supplied = request.headers.get("Authorization", "")
+        if not token or not compare_digest(supplied.encode(), f"Bearer {token}".encode()):
+            return HttpResponse(status=403)
     try:
         pending = OutboxRecord.objects.filter(published_at__isnull=True)
         now = timezone.now()

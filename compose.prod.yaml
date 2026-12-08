@@ -9,6 +9,8 @@ x-app: &app
     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?required}
     DATABASE_URL: ${RUNTIME_DATABASE_URL:?restricted runtime role required}
     LOG_LEVEL: info
+    METRICS_REQUIRE_TOKEN: "true"
+    METRICS_TOKEN: ${METRICS_TOKEN:-}
     BROKER_URL: ${BROKER_URL:?required}
     CACHE_URL: redis://cache:6379/0
     SMTP_HOST: mailpit
