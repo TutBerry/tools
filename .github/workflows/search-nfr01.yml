@@ -3,7 +3,7 @@ name: NFR-01 search performance
 # Separate from ordinary CI because it seeds 50,000 records and loads the API.
 on:
   push:
-    branches: [lab05-quality]
+    branches: [lab05-quality, lab-07]
     paths:
       - '.github/workflows/search-nfr01.yml'
       - 'tests/load/search-nfr01.js'
@@ -65,6 +65,7 @@ jobs:
             -e BASE_URL=http://127.0.0.1:8080 \
             grafana/k6:0.54.0 run --summary-export=/results/search-nfr01-summary.json /scripts/search-nfr01.js
           test -s load-results/search-nfr01-summary.json
+          jq '.metrics | {http_req_duration, http_reqs, http_req_failed, dropped_iterations}' load-results/search-nfr01-summary.json
       - name: Upload NFR-01 evidence
         if: always()
         uses: actions/upload-artifact@v4
