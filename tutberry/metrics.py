@@ -10,10 +10,14 @@ from prometheus_client import (
     Counter,
     Gauge,
     Histogram,
+    Info,
     generate_latest,
 )
 
 logger = logging.getLogger(__name__)
+
+BUILD = Info("tutberry_build", "Deployed application version")
+BUILD.info({"version": settings.APP_VERSION})
 
 REQUESTS = Counter("http_requests_total", "HTTP requests", ["method", "route", "status"])
 DURATION = Histogram("http_request_duration_seconds", "HTTP duration", ["method", "route", "outcome"], buckets=(.005,.01,.025,.05,.1,.25,.3,.5,1,2,5,10))
