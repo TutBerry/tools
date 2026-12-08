@@ -52,6 +52,7 @@ class NoStoreMiddleware:
         response = self.get_response(request)
         if request.path.startswith("/api/"):
             response["Cache-Control"] = "no-store"
+        response["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
         return response
 
 

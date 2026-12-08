@@ -86,3 +86,5 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 # Production requires a dedicated credential for the metrics endpoint.
 METRICS_REQUIRE_TOKEN = os.getenv("METRICS_REQUIRE_TOKEN", "false").lower() == "true"
 METRICS_TOKEN = os.getenv("METRICS_TOKEN", "")
+
+DEFAULT_EXCEPTION_REPORTER_FILTER = "tutberry.security.TutBerryExceptionReporterFilter"

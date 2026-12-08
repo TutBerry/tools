@@ -139,7 +139,9 @@ jobs:
           set -euo pipefail
           trace_id=$(openssl rand -hex 16)
           parent_id=$(openssl rand -hex 8)
-          curl -fsS -H "traceparent: 00-$trace_id-$parent_id-01" -H "X-Request-Id: lab07-$trace_id" 'http://localhost:8080/api/listings?start_date=2032-03-01&end_date=2032-03-02' > evidence/trace-response.json
+          private_marker=$(openssl rand -hex 24)
+          echo "::add-mask::$private_marker"
+          curl -fsS -H "Authorization: Bearer $private_marker" -H "Cookie: sessionid=$private_marker" -H "traceparent: 00-$trace_id-$parent_id-01" -H "X-Request-Id: lab07-$trace_id" 'http://localhost:8080/api/listings?start_date=2032-03-01&end_date=2032-03-02' > evidence/trace-response.json
           for i in $(seq 1 30); do
             if curl -fsS "http://localhost:16686/api/traces/$trace_id" > evidence/search-trace.json && jq -e --arg id "$trace_id" 'any(.data[]?; .traceID == $id and (.spans | length >= 2))' evidence/search-trace.json; then break; fi
             sleep 2
@@ -147,6 +149,11 @@ jobs:
           jq -e --arg id "$trace_id" 'any(.data[]?; .traceID == $id and any(.spans[]; any(.tags[]?; .key == "span.kind" and .value == "server")) and any(.spans[]; any(.tags[]?; (.key == "db.system" or .key == "db.system.name") and .value == "postgresql")))' evidence/search-trace.json
           docker compose logs --no-color api > evidence/trace-api.log
           grep -F "$trace_id" evidence/trace-api.log | grep -F "lab07-$trace_id" > evidence/trace-correlated-log.txt
+          if grep -Fq "$private_marker" evidence/search-trace.json evidence/trace-api.log; then
+            echo "Sensitive header marker leaked into telemetry"
+            exit 1
+          fi
+          jq '[.data[].spans[] | {operation: .operationName, duration_ms: (.duration / 1000)}] | sort_by(-.duration_ms)' evidence/search-trace.json > evidence/trace-durations.json
       - name: Verify graceful shutdown with in-flight database request
         shell: bash
         run: |
