@@ -60,3 +60,26 @@ test('WCAG 2.1 A/AA: login, search and booking list',async({page})=>{
   await expect(page.getByRole('article').first()).toBeVisible();
   await audit();
 });
+
+test('broken provider contract is reported visibly',async({page})=>{
+  await page.route('**/api/listings?*',async route=>{
+    const response=await route.fetch();
+    const body=await response.json();
+    await route.fulfill({response,json:{results:body.items,limit:body.limit}});
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('Сервер прислал данные в неожиданном формате');
+  await expect(page.getByText('Свободных инструментов нет.',{exact:false})).toHaveCount(0);
+});
+test('unknown booking status is shown read-only',async({page})=>{
+  await login(page);
+  await page.route('**/api/my-bookings',async route=>{
+    const response=await route.fetch();
+    const body=await response.json();
+    if(body.items.length===0)throw new Error('Expected seeded bookings');
+    await route.fulfill({response,json:{items:[{...body.items[0],status:'future_status'}]}});
+  });
+  await page.getByRole('navigation').getByRole('link',{name:'Мои бронирования'}).click();
+  await expect(page.getByRole('article')).toContainText('future_status');
+  await expect(page.getByRole('button',{name:'Отменить бронирование'})).toHaveCount(0);
+});
