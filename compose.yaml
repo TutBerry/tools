@@ -5,6 +5,7 @@ x-app: &app
     DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,api
     DATABASE_URL: postgresql://tutberry:tutberry@db:5432/tutberry
     LOG_LEVEL: info
+    JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
     OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
     TRACE_SAMPLE_RATIO: ${TRACE_SAMPLE_RATIO:-1}
     BROKER_URL: amqp://tutberry:tutberry@broker:5672/
