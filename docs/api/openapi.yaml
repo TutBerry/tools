@@ -80,6 +80,8 @@ paths:
       security:
         - basicAuth: []
         - bearerAuth: []
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string, format: uuid}}
       requestBody:
         required: true
         content:
@@ -91,6 +93,12 @@ paths:
               start_date: '2030-01-01'
               end_date: '2030-01-03'
       responses:
+        '200':
+          description: Повтор успешной заявки с тем же ключом
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCreated'
         '201':
           description: Заявка создана
           content:
@@ -127,6 +135,50 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/my-bookings:
+    get:
+      operationId: myBookings
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Собственные бронирования (до 100)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/BookingSummary'}
+        '401': {description: Необходима аутентификация}
+  /api/bookings/{booking_id}/cancellation:
+    post:
+      operationId: cancelBooking
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: booking_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: Бронирование отменено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingSummary'}
+        '400': {description: Неверная причина}
+        '401': {description: Необходима аутентификация}
+        '404': {description: Бронь отсутствует или принадлежит другому пользователю}
+        '409': {description: Отмена невозможна}
   /api/listings:
     get:
       operationId: searchListings
@@ -191,6 +243,19 @@ components:
         end_date:
           type: string
           format: date
+    BookingSummary:
+      type: object
+      required: [id, listing_id, listing_title, start_date, end_date, status, rent, deposit, total]
+      properties:
+        id: {type: string, format: uuid}
+        listing_id: {type: string, format: uuid}
+        listing_title: {type: string}
+        start_date: {type: string, format: date}
+        end_date: {type: string, format: date}
+        status: {type: string}
+        rent: {type: string}
+        deposit: {type: string}
+        total: {type: string}
     BookingCreated:
       type: object
       required: [id, status, rent, deposit, total]
@@ -198,6 +263,7 @@ components:
         id:
           type: string
           format: uuid
+        listing_title: {type: string}
         status:
           type: string
           enum: [pending]
