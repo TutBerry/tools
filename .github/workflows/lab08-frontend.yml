@@ -1,9 +1,9 @@
 name: Lab 8 React frontend
 on:
   push:
-    branches: [lab-08, lab-09a, lab-09b]
+    branches: [main, lab-08, lab-09a, lab-09b]
   pull_request:
-    branches: [lab-08, lab-09a, lab-09b]
+    branches: [main, lab-08, lab-09a, lab-09b]
 jobs:
   frontend:
     runs-on: ubuntu-24.04
@@ -48,13 +48,18 @@ jobs:
           signing=$(openssl rand -hex 32)
           echo "::add-mask::$signing"
           export JWT_SIGNING_KEY="$signing"
-          docker compose up -d --build
-          for i in $(seq 1 90); do
-            if curl -fsS http://localhost:8080/health >/dev/null && curl -fsS http://localhost:8081/ >/dev/null; then break; fi
+          started=$SECONDS
+          timeout 600 docker compose up -d --build
+          while (( SECONDS - started < 600 )); do
+            if curl -fsS --max-time 3 http://localhost:8080/ready | jq -e '.status == "ok"' >/dev/null && curl -fsS --max-time 3 http://localhost:8081/ >/dev/null; then break; fi
             sleep 2
           done
-          curl -fsS http://localhost:8080/health
-          curl -fsS http://localhost:8081/
+          curl -fsS --max-time 3 http://localhost:8080/ready | jq -e '.status == "ok"'
+          curl -fsS --max-time 3 http://localhost:8080/health
+          curl -fsS --max-time 3 http://localhost:8081/ >/dev/null
+          elapsed=$((SECONDS - started))
+          echo "Full stack startup: ${elapsed}s (limit 600s)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$elapsed" -le 600
           password=$(openssl rand -hex 24)
           echo "::add-mask::$password"
           echo "E2E_PASSWORD=$password" >> "$GITHUB_ENV"
