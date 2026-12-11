@@ -39,6 +39,6 @@ for (const [name, schema] of Object.entries(generated.schemas)) {
 // Vite bundles these through a static import instead of runtime eval.
 let code = standaloneCode(ajv,exportsMap);
 const modules = [...new Set([...code.matchAll(/require\("([^"]+)"\)/g)].map(match=>match[1]))];
-const imports = modules.map((module,index)=>'import helper'+index+' from '+JSON.stringify(module)+';').join('\n');
+const imports = modules.map((module,index)=>'import helper'+index+' from '+JSON.stringify(module.endsWith('.js')?module:module+'.js')+';').join('\n');
 for(const [index,module] of modules.entries())code=code.replaceAll('require('+JSON.stringify(module)+')','helper'+index);
 writeFileSync(new URL('../src/api/validators.generated.js',import.meta.url),'// Generated from OpenAPI; do not edit.\n'+imports+'\n'+code+'\nexport const validators = {'+Object.entries(names).map(([name,value])=>JSON.stringify(name)+':'+value).join(',')+'};\n');
