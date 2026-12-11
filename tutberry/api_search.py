@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from tutberry.adapters.valkey_cache import ValkeyCache, client_for
 from tutberry.models import BookingRecord, ListingAvailabilityRecord, ListingRecord
+from tutberry.rate_limit import SEARCH_LIMIT, allow_search, limit_headers
 from tutberry.services.listing_query import cached_search
 
 
@@ -36,6 +37,12 @@ class ListingSearchQuery(serializers.Serializer):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def list_available_listings(request):
+    identity = f'user:{request.user.pk}' if request.user.is_authenticated else f'ip:{request.META.get("REMOTE_ADDR", "unknown")}'
+    allowed, remaining, reset = allow_search(identity)
+    if not allowed:
+        return Response({"detail": "Too many requests"}, status=429, headers=limit_headers(SEARCH_LIMIT, remaining, reset))
+    if set(request.query_params) - set(ListingSearchQuery().fields):
+        return Response({"detail": "Unexpected query parameters"}, status=400)
     params = ListingSearchQuery(data=request.query_params)
     params.is_valid(raise_exception=True)
     values = params.validated_data

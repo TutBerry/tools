@@ -38,7 +38,7 @@ def validate_response(response, status_code):
 def test_openapi_structure_and_security():
     assert SPEC["openapi"].startswith("3.")
     assert "basicAuth" in SPEC["components"]["securitySchemes"]
-    assert OPERATION["security"] == [{"basicAuth": []}]
+    assert OPERATION["security"] == [{"basicAuth": []}, {"bearerAuth": []}]
     assert set(OPERATION["responses"]) >= {"201", "400", "401", "403", "404", "409"}
     assert set(schema_for("CreateBookingRequest")["required"]) == {"listing_id", "start_date", "end_date"}
 

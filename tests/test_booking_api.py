@@ -7,6 +7,7 @@ import pytest
 from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 
+from tutberry.metrics import BOOKING_REJECTIONS, IN_FLIGHT
 from tutberry.models import BookingRecord, ListingAvailabilityRecord, ListingRecord
 
 
@@ -26,9 +27,12 @@ def test_authenticated_booking_and_overlap():
     assert first.status_code == 201
     assert first.json()["total"] == "3500.00"
     assert BookingRecord.objects.count() == 1
+    before = BOOKING_REJECTIONS.labels("unavailable")._value.get()
     second = client.post("/api/bookings", payload, format="json")
     assert second.status_code == 409
     assert second.json()["title"] == "Conflict"
+    assert BOOKING_REJECTIONS.labels("unavailable")._value.get() == before + 1
+    assert IN_FLIGHT._value.get() == 0
     assert BookingRecord.objects.count() == 1
 
 
@@ -46,12 +50,14 @@ def test_validation_and_owner_permission_problem_details():
     assert invalid.status_code == 400
     assert invalid.json()["status"] == 400
     assert "errors" in invalid.json()
+    before = BOOKING_REJECTIONS.labels("own_listing")._value.get()
     own = client.post("/api/bookings", {
         "listing_id": str(listing.id), "start_date": "2030-03-01",
         "end_date": "2030-03-02",
     }, format="json")
     assert own.status_code == 403
     assert own.json()["title"] == "Forbidden"
+    assert BOOKING_REJECTIONS.labels("own_listing")._value.get() == before + 1
 
 
 @pytest.mark.django_db
@@ -76,9 +82,11 @@ def test_owner_calendar_block_rejects_overlapping_booking_but_allows_adjacent_da
             "listing_id": str(listing.id), "start_date": start, "end_date": end,
         }, format="json")
 
+    before = BOOKING_REJECTIONS.labels("blocked_dates")._value.get()
     blocked = post("2030-06-12", "2030-06-13")
     assert blocked.status_code == 409
     assert blocked.json()["title"] == "Conflict"
+    assert BOOKING_REJECTIONS.labels("blocked_dates")._value.get() == before + 1
     assert BookingRecord.objects.count() == 0
 
     adjacent = post("2030-06-13", "2030-06-14")
