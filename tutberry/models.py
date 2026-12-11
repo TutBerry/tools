@@ -141,3 +141,13 @@ class AuditRecord(models.Model):
     action = models.CharField(max_length=80)
     request_id = models.CharField(max_length=128, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class BookingIdempotencyRecord(models.Model):
+    tenant_id = models.UUIDField()
+    key = models.UUIDField()
+    fingerprint = models.CharField(max_length=64)
+    response = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["tenant_id", "key"], name="booking_idempotency_tenant_key")]

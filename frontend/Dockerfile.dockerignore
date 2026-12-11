@@ -1,0 +1,10 @@
+**
+!frontend/
+!frontend/**
+!docs/
+!docs/api/
+!docs/api/openapi.yaml
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/

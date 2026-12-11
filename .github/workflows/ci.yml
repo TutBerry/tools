@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, lab05-quality, lab-06, lab-07]
+    branches: [main, lab05-quality, lab-06, lab-07, lab-08]
     tags: ["v*"]
   pull_request:
 
