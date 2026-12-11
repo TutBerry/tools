@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
-from tutberry.domain.booking import Booking, BookingError, BookingPrice, RentalPeriod
+from tutberry.domain.booking import Booking, BookingError, BookingPrice, DatesUnavailable, RentalPeriod
 
 
 class BookingRepository(Protocol):
@@ -42,7 +42,7 @@ class BookingService:
         if request.daily_rate <= 0:
             raise BookingError("Daily rate must be positive")
         if self.repository.find_overlapping(request.listing_id, period):
-            raise BookingError("Requested dates are unavailable")
+            raise DatesUnavailable("Requested dates are unavailable")
         price = BookingPrice(request.daily_rate * period.days, request.deposit)
         booking = Booking(self.ids.new_id(), request.listing_id, request.tenant_id, period, price)
         self.repository.add(booking)

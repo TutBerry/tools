@@ -74,6 +74,9 @@ jobs:
       - name: Verify Must requirement traceability
         run: python scripts/check_traceability.py
 
+      - name: Check booking error classification
+        run: python scripts/check_booking_error_boundaries.py
+
       - name: Ruff lint
         run: python -m ruff check tutberry tests --no-cache --exclude tutberry/migrations --ignore EXE002,RUF012
 

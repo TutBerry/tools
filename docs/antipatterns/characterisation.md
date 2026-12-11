@@ -11,4 +11,4 @@
 | Собственный инструмент | 403 | own-listing | Только счётчик own_listing |
 | Отсутствующее объявление | 404 | listing-not-found | Только счётчик listing_missing |
 
-Проверки: tests/characterisation/test_booking_contract.py. Результат исходного прогона подлежит подтверждению CI до рефакторинга.
+Проверки: tests/characterisation/test_booking_contract.py. Исходное поведение подтверждено на 25dca79: [CI](https://github.com/TutBerry/tools/actions/runs/48765250857). После замены классификации ошибок повторяется тот же набор тестов.
