@@ -1,0 +1,267 @@
+{
+  "definitions": {
+    "CreateBookingRequest": {
+      "type": "object",
+      "required": [
+        "listing_id",
+        "start_date",
+        "end_date"
+      ],
+      "properties": {
+        "listing_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "start_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "end_date": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "BookingSummary": {
+      "type": "object",
+      "required": [
+        "id",
+        "listing_id",
+        "listing_title",
+        "start_date",
+        "end_date",
+        "status",
+        "rent",
+        "deposit",
+        "total"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listing_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listing_title": {
+          "type": "string"
+        },
+        "start_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "end_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "status": {
+          "type": "string"
+        },
+        "rent": {
+          "type": "string"
+        },
+        "deposit": {
+          "type": "string"
+        },
+        "total": {
+          "type": "string"
+        }
+      }
+    },
+    "BookingCreated": {
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "rent",
+        "deposit",
+        "total"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listing_title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending"
+          ]
+        },
+        "rent": {
+          "type": "string"
+        },
+        "deposit": {
+          "type": "string"
+        },
+        "total": {
+          "type": "string"
+        }
+      }
+    },
+    "Problem": {
+      "type": "object",
+      "required": [
+        "type",
+        "title",
+        "status",
+        "detail"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "CurrentError": {
+      "$ref": "#/definitions/Problem"
+    }
+  },
+  "schemas": {
+    "obtainAccessToken:200": {
+      "type": "object",
+      "required": [
+        "access_token",
+        "refresh_token",
+        "token_type",
+        "expires_in"
+      ],
+      "properties": {
+        "access_token": {
+          "type": "string"
+        },
+        "refresh_token": {
+          "type": "string"
+        },
+        "token_type": {
+          "type": "string",
+          "enum": [
+            "Bearer"
+          ]
+        },
+        "expires_in": {
+          "type": "integer",
+          "enum": [
+            900
+          ]
+        }
+      }
+    },
+    "refreshAccessToken:200": {
+      "type": "object",
+      "required": [
+        "access_token",
+        "refresh_token",
+        "token_type",
+        "expires_in"
+      ],
+      "properties": {
+        "access_token": {
+          "type": "string"
+        },
+        "refresh_token": {
+          "type": "string"
+        },
+        "token_type": {
+          "type": "string",
+          "enum": [
+            "Bearer"
+          ]
+        },
+        "expires_in": {
+          "type": "integer",
+          "enum": [
+            900
+          ]
+        }
+      }
+    },
+    "createBooking:200": {
+      "$ref": "#/definitions/BookingCreated"
+    },
+    "createBooking:201": {
+      "$ref": "#/definitions/BookingCreated"
+    },
+    "myBookings:200": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BookingSummary"
+          }
+        }
+      }
+    },
+    "cancelBooking:200": {
+      "$ref": "#/definitions/BookingSummary"
+    },
+    "searchListings:200": {
+      "type": "object",
+      "required": [
+        "items",
+        "limit"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "category",
+              "location",
+              "daily_rate",
+              "deposit"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "daily_rate": {
+                "type": "string"
+              },
+              "deposit": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

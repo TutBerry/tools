@@ -10,3 +10,7 @@
 | [ADR-0004](0004-authentication-strategy.md) | JWT и проверка прав | Принято как проектное решение |
 | [ADR-0005](0005-availability-consistency.md) | Транзакционная проверка дат | Принято как проектное решение |
 | [ADR-0006](0006-data-access.md) | SQL-хранилище и защита от двойного бронирования | Принято для ЛР 4А |
+| [ADR-0007](0007-transactional-outbox.md) | Transactional Outbox | Принято |
+| [ADR-0008](0008-frontend-stack.md) | React и TypeScript | Принято |
+| [ADR-0009](0009-architectural-refactoring.md) | Типизированные ошибки | Принято |
+| [ADR-0010](0010-token-revocation.md) | Отзыв refresh-токенов | Предложено |

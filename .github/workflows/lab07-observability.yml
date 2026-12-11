@@ -1,0 +1,230 @@
+name: Lab 7 observability exercise
+on:
+  pull_request:
+    branches: [lab-06]
+  workflow_dispatch:
+jobs:
+  exercise:
+    if: github.head_ref == 'lab-07' || github.ref == 'refs/heads/lab-07'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test all Prometheus alert rules
+        run: |
+          docker run --rm --entrypoint /bin/promtool -v "$PWD/observability/prometheus:/rules:ro" -w /rules prom/prometheus:v2.53.0 test rules alerts.test.yml
+      - name: Start nine services
+        run: docker compose --profile observability up -d --build
+      - name: Exercise dependency failures
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          exec > >(tee evidence/exercise.log) 2>&1
+          wait_ready() {
+            for i in $(seq 1 60); do
+              if curl -fsS --max-time 8 http://localhost:8080/ready | jq -e '.status == "ok"'; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          check() {
+            code=$(curl -sS --max-time 15 -o evidence/"$1".json -w '%{http_code}' http://localhost:8080/ready)
+            test "$code" = "$2"
+            jq -e --arg state "$3" '.status == $state' evidence/"$1".json
+            curl -fsS http://localhost:8080/health
+          }
+          wait_ready
+          docker compose --profile observability ps | tee evidence/services.txt
+          check baseline 200 ok
+          date -u
+          docker compose stop cache
+          check cache-down 200 degraded
+          docker compose start cache
+          wait_ready
+          date -u
+          docker compose stop db
+          check db-down 503 unavailable
+          docker compose start db
+          wait_ready
+          check recovered 200 ok
+          docker compose start worker
+          broker_password=$(openssl rand -hex 24)
+          echo "::add-mask::$broker_password"
+          listing=$(docker compose exec -T -e INCIDENT_PASSWORD="$broker_password" api python manage.py shell -c "import os; from django.contrib.auth.models import User; from tutberry.models import ListingRecord; from uuid import uuid4; User.objects.create_user(username='brokerexercise',password=os.environ['INCIDENT_PASSWORD'],email='brokerexercise@example.test'); print(ListingRecord.objects.create(owner_id=uuid4(),title='Broker exercise',daily_rate=500,deposit=100,status='active').id)" | tail -1)
+          docker compose stop broker
+          check broker-down 200 degraded
+          jq -e '.checks.broker.status == "degraded"' evidence/broker-down.json
+          event_trace=$(openssl rand -hex 16)
+          event_parent=$(openssl rand -hex 8)
+          curl -fsS -H "traceparent: 00-$event_trace-$event_parent-01" -u "brokerexercise:$broker_password" -H 'Content-Type: application/json' -d "{\"listing_id\":\"$listing\",\"start_date\":\"2036-01-01\",\"end_date\":\"2036-01-02\"}" http://localhost:8080/api/bookings > evidence/broker-booking.json
+          booking=$(jq -er '.id' evidence/broker-booking.json)
+          event_state() {
+            docker compose exec -T -e EXERCISE_BOOKING="$booking" api python manage.py shell -c "import os; from tutberry.models import OutboxRecord; r=OutboxRecord.objects.get(payload__booking_id=os.environ['EXERCISE_BOOKING']); print('published' if r.published_at else 'pending')" | tail -1
+          }
+          test "$(event_state)" = pending
+          echo pending > evidence/broker-outbox-state.txt
+          docker compose start broker
+          wait_ready
+          check broker-recovered 200 ok
+          for i in $(seq 1 40); do
+            if [[ "$(event_state)" == published ]]; then break; fi
+            sleep 3
+          done
+          test "$(event_state)" = published
+          echo published >> evidence/broker-outbox-state.txt
+          for i in $(seq 1 40); do
+            if curl -fsS "http://localhost:16686/api/traces/$event_trace" > evidence/event-trace.json && jq -e 'any(.data[]?; ([.spans[].operationName] | index("outbox.enqueue")) != null and ([.spans[].operationName] | index("outbox.publish")) != null and ([.spans[].operationName] | index("event.consume")) != null)' evidence/event-trace.json; then break; fi
+            sleep 2
+          done
+          jq -e 'any(.data[]?; ([.spans[].operationName] | index("outbox.enqueue")) != null and ([.spans[].operationName] | index("outbox.publish")) != null and ([.spans[].operationName] | index("event.consume")) != null)' evidence/event-trace.json
+          for i in $(seq 1 12); do
+            curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=rabbitmq_queue_messages_ready{queue="booking.notifications"}' > evidence/rabbitmq-queue.json
+            if jq -e '.data.result | length > 0' evidence/rabbitmq-queue.json; then break; fi
+            sleep 5
+          done
+          jq -e '.data.result | length > 0' evidence/rabbitmq-queue.json
+          curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=rabbitmq_queue_messages{queue="booking.notifications.dlq"}' > evidence/rabbitmq-dlq.json
+          jq -e '.data.result | length > 0' evidence/rabbitmq-dlq.json
+          date -u
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null -w '%{time_total}\n' 'http://localhost:8080/api/listings?start_date=2030-01-01&end_date=2030-01-02'
+          done | tee evidence/search-seconds.txt
+          curl -fsS http://localhost:8080/metrics > evidence/metrics.txt
+          sleep 20
+          curl -fsS http://localhost:9090/api/v1/targets > evidence/prometheus-targets.json
+          curl -fsS http://localhost:16686/api/services > evidence/jaeger-services.json
+          jq -e '[.data.activeTargets[] | select(.labels.job == "tutberry" and .health == "up")] | length == 1' evidence/prometheus-targets.json
+          curl -fsS http://localhost:9090/api/v1/rules > evidence/prometheus-rules.json
+          jq -e '[.data.groups[].rules[] | select(.type == "alerting") | .name] | sort == (["HighErrorRate", "SlowListingSearch", "SlowBooking", "ServiceUnreachable", "OutboxBacklog", "OutboxDelayed", "ServiceNotReady", "FastErrorBudgetBurn"] | sort)' evidence/prometheus-rules.json
+          # Rule evaluation defaults to one minute; wait for the first successful evaluation.
+          for i in $(seq 1 24); do
+            curl -fsS http://localhost:9090/api/v1/rules > evidence/prometheus-rules.json
+            if jq -e 'all(.data.groups[].rules[]; .health == "ok")' evidence/prometheus-rules.json; then break; fi
+            sleep 5
+          done
+          jq -e 'all(.data.groups[].rules[]; .health == "ok")' evidence/prometheus-rules.json
+          curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=sum(http_requests_total{route="api/listings",method="GET",status="200"})' > evidence/prometheus-search-count.json
+          jq -e '.status == "success" and any(.data.result[]; (.value[1] | tonumber) >= 30)' evidence/prometheus-search-count.json
+      - name: Capture Grafana under search traffic
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          (for i in $(seq 1 180); do
+            curl -fsS -o /dev/null 'http://localhost:8080/api/listings?start_date=2030-01-01&end_date=2030-01-02'
+            sleep 0.3
+          done) &
+          load_pid=$!
+          node <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch({headless:true});
+            try {
+              const page = await browser.newPage({viewport:{width:1600,height:1200}});
+              await page.goto('http://localhost:3000/login');
+              await page.locator('input[name="user"]').fill('admin');
+              await page.locator('input[name="password"]').fill('admin');
+              await page.getByRole('button',{name:'Log in'}).click();
+              await page.waitForTimeout(3000);
+              if (await page.getByText('Skip',{exact:true}).isVisible()) await page.getByText('Skip',{exact:true}).click();
+              await page.goto('http://localhost:3000/d/tutberry-http?from=now-5m&to=now&refresh=5s');
+              await page.getByText('Requests/s',{exact:true}).first().waitFor({timeout:30000});
+              await page.waitForTimeout(25000);
+              await page.screenshot({path:'evidence/dashboard.png',fullPage:true});
+            } finally { await browser.close(); }
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          wait "$load_pid"
+          curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=histogram_quantile(0.95,sum by(le)(rate(http_request_duration_seconds_bucket{route="api/listings",method="GET",outcome="success"}[5m])))' > evidence/prometheus-search-p95.json
+          jq -e '.status == "success" and any(.data.result[]; (.value[1] | tonumber) >= 0 and (.value[1] | tonumber) <= 0.3)' evidence/prometheus-search-p95.json
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          samples = sorted(float(x) for x in Path('evidence/search-seconds.txt').read_text().splitlines())
+          assert len(samples) == 30
+          summary = {'samples': len(samples), 'min_seconds': samples[0], 'max_seconds': samples[-1], 'mean_seconds': sum(samples)/len(samples), 'p95_seconds': samples[math.ceil(0.95*len(samples))-1]}
+          Path('evidence/search-summary.json').write_text(json.dumps(summary, indent=2) + '\\n')
+          print(summary)
+          PY
+      - name: Verify correlated HTTP and PostgreSQL trace
+        shell: bash
+        run: |
+          set -euo pipefail
+          trace_id=$(openssl rand -hex 16)
+          parent_id=$(openssl rand -hex 8)
+          private_marker=$(openssl rand -hex 24)
+          echo "::add-mask::$private_marker"
+          test "$(curl -sS -o evidence/trace-invalid-auth.json -w '%{http_code}' -H "Authorization: Bearer $private_marker" http://localhost:8080/api/listings)" = 401
+          curl -fsS -H "Cookie: sessionid=$private_marker" -H "traceparent: 00-$trace_id-$parent_id-01" -H "X-Request-Id: lab07-$trace_id" 'http://localhost:8080/api/listings?start_date=2032-03-01&end_date=2032-03-02' > evidence/trace-response.json
+          for i in $(seq 1 30); do
+            if curl -fsS "http://localhost:16686/api/traces/$trace_id" > evidence/search-trace.json && jq -e --arg id "$trace_id" 'any(.data[]?; .traceID == $id and (.spans | length >= 2))' evidence/search-trace.json; then break; fi
+            sleep 2
+          done
+          jq -e --arg id "$trace_id" 'any(.data[]?; .traceID == $id and any(.spans[]; any(.tags[]?; .key == "span.kind" and .value == "server")) and any(.spans[]; any(.tags[]?; (.key == "db.system" or .key == "db.system.name") and .value == "postgresql")))' evidence/search-trace.json
+          docker compose logs --no-color api > evidence/trace-api.log
+          grep -F "$trace_id" evidence/trace-api.log | grep -F "lab07-$trace_id" > evidence/trace-correlated-log.txt
+          if grep -Fq "$private_marker" evidence/search-trace.json evidence/trace-api.log; then
+            echo "Sensitive header marker leaked into telemetry"
+            exit 1
+          fi
+          jq '[.data[].spans[] | {operation: .operationName, duration_ms: (.duration / 1000)}] | sort_by(-.duration_ms)' evidence/search-trace.json | tee evidence/trace-durations.json
+      - name: Verify graceful shutdown with in-flight database request
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose exec -T db psql -U tutberry -d tutberry -c "BEGIN; LOCK TABLE tutberry_listingrecord IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(8); COMMIT;" > evidence/shutdown-lock.log 2>&1 &
+          lock_pid=$!
+          sleep 1
+          curl --max-time 25 -fsS -o evidence/shutdown-response.json -w '%{http_code}' 'http://localhost:8080/api/listings?start_date=2031-02-01&end_date=2031-02-02' > evidence/shutdown-status.txt &
+          request_pid=$!
+          sleep 1
+          kill -0 "$request_pid"
+          docker compose stop api
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq api)")" = 0
+          wait "$request_pid"
+          wait "$lock_pid"
+          test "$(cat evidence/shutdown-status.txt)" = 200
+          jq -e 'has("items")' evidence/shutdown-response.json
+      - name: Verify ServiceUnreachable alert fires and resolves
+        shell: bash
+        run: |
+          set -euo pipefail
+          # API was stopped by the graceful shutdown exercise.
+          wait_alert() {
+            local expected="$1"
+            for i in $(seq 1 60); do
+              curl -fsS http://localhost:9090/api/v1/rules > "evidence/alert-$expected.json"
+              if jq -e --arg state "$expected" 'any(.data.groups[].rules[]; .name == "ServiceUnreachable" and .state == $state)' "evidence/alert-$expected.json"; then return 0; fi
+              sleep 5
+            done
+            return 1
+          }
+          wait_alert firing
+          docker compose start api
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/health
+          wait_alert inactive
+      - name: Verify idle worker shutdown
+        run: |
+          set -euo pipefail
+          timeout 20s docker compose stop worker
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq worker)")" = 0
+          docker compose start worker
+      - name: Collect logs
+        if: always()
+        run: |
+          mkdir -p evidence
+          docker compose --profile observability logs --no-color > evidence/compose.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab07-observability-evidence
+          path: evidence/
+      - name: Stop temporary stack
+        if: always()
+        run: docker compose --profile observability down -v

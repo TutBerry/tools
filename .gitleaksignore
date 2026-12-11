@@ -1,0 +1,4 @@
+# Historical isolated CI fixture only; replaced by generated credentials.
+c29f0bbc6049097ed8019f07ec677651fb6240ad:scripts/incident-smoke.sh:curl-auth-user:8
+# Historical false positive: synthetic test-only signing key, never used in deployment.
+c2261ce33be3b1b00094490001a8866bb5d038bd:tests/test_refresh_token.py:generic-api-key:12

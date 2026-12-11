@@ -8,11 +8,16 @@ class ListingRecord(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner_id = models.UUIDField()
     title = models.CharField(max_length=200)
+    category = models.CharField(max_length=80, blank=True, default="")
+    location = models.CharField(max_length=120, blank=True, default="")
     daily_rate = models.DecimalField(max_digits=12, decimal_places=2)
     deposit = models.DecimalField(max_digits=12, decimal_places=2)
     status = models.CharField(max_length=20, default="draft")
 
     class Meta:
+        indexes = [
+            models.Index(fields=["status", "category", "location", "daily_rate"], name="listing_search_idx"),
+        ]
         constraints = [
             models.CheckConstraint(condition=models.Q(daily_rate__gte=0), name="listing_rate_nonnegative"),
             models.CheckConstraint(condition=models.Q(deposit__gte=0), name="listing_deposit_nonnegative"),
@@ -116,3 +121,33 @@ class UserProfileRecord(models.Model):
                 name="profile_valid_role",
             ),
         ]
+
+
+class OutboxRecord(models.Model):
+    event_id = models.CharField(max_length=36, unique=True)
+    routing_key = models.CharField(max_length=80)
+    payload = models.JSONField()
+    headers = models.JSONField(default=dict)
+    published_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["id"], condition=models.Q(published_at__isnull=True), name="outbox_unpublished_idx")]
+
+
+class AuditRecord(models.Model):
+    actor_id = models.UUIDField()
+    object_id = models.UUIDField()
+    action = models.CharField(max_length=80)
+    request_id = models.CharField(max_length=128, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class BookingIdempotencyRecord(models.Model):
+    tenant_id = models.UUIDField()
+    key = models.UUIDField()
+    fingerprint = models.CharField(max_length=64)
+    response = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["tenant_id", "key"], name="booking_idempotency_tenant_key")]

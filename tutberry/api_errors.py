@@ -2,9 +2,9 @@
 from rest_framework.views import exception_handler
 
 
-def problem(status_code, title, detail, *, errors=None):
+def problem(status_code, title, detail, *, errors=None, problem_type="about:blank"):
     body = {
-        "type": "about:blank",
+        "type": problem_type,
         "title": title,
         "status": status_code,
         "detail": str(detail),
