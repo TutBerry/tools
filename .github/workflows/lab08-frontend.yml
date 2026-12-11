@@ -6,7 +6,7 @@ on:
     branches: [lab-08]
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
@@ -62,6 +62,12 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Verify strict frontend security headers
+        run: |
+          curl -fsSI http://localhost:8081/ | tee frontend-headers.txt
+          grep -i '^Content-Security-Policy:' frontend-headers.txt
+          if grep -i 'unsafe-eval' frontend-headers.txt; then exit 1; fi
+          grep -i '^X-Content-Type-Options: nosniff' frontend-headers.txt
       - name: Run real browser tests
         working-directory: frontend
         run: npm run e2e
