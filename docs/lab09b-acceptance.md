@@ -19,3 +19,7 @@
 ## Выпуск
 
 После одобрения PR интегрировать накопленные ветки в main согласно зависимостям. Дождаться успешного CI main и публикации образа sha-<commit>. Затем создать метку v1.0.0 на проверенном коммите main с записью версии в CHANGELOG; проверить release-image и digest в GHCR. До этого выпуск не считается завершённым.
+
+## Интеграция основной ветки
+
+На 43acf51 успешно завершены [основной CI](https://github.com/TutBerry/tools/actions/runs/48786928286), [клиентский CI](https://github.com/TutBerry/tools/actions/runs/48786928237) и [проверка архитектурных представлений](https://github.com/TutBerry/tools/actions/runs/48786928267). Образ ghcr.io/tutberry/tools/tutberry:sha-43acf51 опубликован с digest sha256:751f0edebb68da9c3c261883a1a19cbc28d26ef578f063ec7b9e657186054633. Это подтверждает интеграцию и публикацию проверенного образа основной ветки, но не метку v1.0.0.

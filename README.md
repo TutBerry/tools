@@ -33,7 +33,7 @@
 ```powershell
 git clone https://github.com/TutBerry/tools.git
 cd tools
-git switch lab-09b
+git switch main
 $bytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($bytes)
@@ -63,3 +63,5 @@ docker compose exec api python manage.py shell -c "from uuid import uuid4; from 
 - [Расчёт нагрузки](docs/load-estimate.md)
 - [Ретроспектива](docs/retrospective.md)
 - [Пояснительная записка](docs/coursework.md)
+
+Для воспроизведения версии 1.0.0 после публикации метки используется `git checkout v1.0.0` вместо `git switch main`.
