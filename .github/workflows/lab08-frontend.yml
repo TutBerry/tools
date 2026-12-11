@@ -17,8 +17,8 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run schemas
-      - name: Verify generated files are up to date
-        run: git diff --exit-code -- src/api/schemas.generated.json src/api/validators.generated.js
+      - name: Verify OpenAPI schema consistency
+        run: git ls-files --error-unmatch package-lock.json src/api/schemas.generated.json src/api/validators.generated.js && git diff --exit-code -- src/api/schemas.generated.json src/api/validators.generated.js
       - name: Reject unsafe HTML rendering
         run: '! grep -R -n dangerouslySetInnerHTML src --exclude=schemas.generated.json'
       - run: npm run lint
