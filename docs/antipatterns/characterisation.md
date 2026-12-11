@@ -12,3 +12,5 @@
 | Отсутствующее объявление | 404 | listing-not-found | Только счётчик listing_missing |
 
 Проверки: tests/characterisation/test_booking_contract.py. Исходное поведение подтверждено на 25dca79: [CI](https://github.com/TutBerry/tools/actions/runs/48765250857). После замены классификации ошибок повторяется тот же набор тестов.
+
+После рефакторинга тот же набор и два теста независимости классификации от текста исключения успешно прошли CI на 6da4e4b. Проверка клиента также успешна: https://github.com/TutBerry/tools/actions/runs/48766567683.
