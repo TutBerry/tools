@@ -3,8 +3,8 @@ import { parse } from 'yaml';
 const spec = parse(readFileSync(new URL('../../docs/api/openapi.yaml', import.meta.url), 'utf8'));
 const components = spec.components.schemas;
 const schemas = {};
-for (const [path, methods] of Object.entries(spec.paths)) {
-  for (const [method, operation] of Object.entries(methods)) {
+for (const methods of Object.values(spec.paths)) {
+  for (const operation of Object.values(methods)) {
     if (!operation.operationId) continue;
     for (const [status, response] of Object.entries(operation.responses)) {
       if (!status.startsWith('2')) continue;
