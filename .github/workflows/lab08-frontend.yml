@@ -61,7 +61,6 @@ jobs:
         working-directory: frontend
         run: |
           npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
       - name: Verify strict frontend security headers
         run: |
           curl -fsSI http://localhost:8081/ | tee frontend-headers.txt
@@ -70,7 +69,8 @@ jobs:
           grep -i '^X-Content-Type-Options: nosniff' frontend-headers.txt
       - name: Run real browser tests
         working-directory: frontend
-        run: npm run e2e
+        run: |
+          docker run --rm --network host --ipc=host -e E2E_PASSWORD -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.56.1-noble npm run e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
