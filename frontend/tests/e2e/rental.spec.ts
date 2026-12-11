@@ -97,3 +97,23 @@ test('consumer rejects missing listing title',async({page})=>{
   await page.getByRole('button',{name:'Подтвердить бронирование'}).click();
   await expect(page.getByRole('alert')).toContainText('Сервер прислал данные в неожиданном формате');
 });
+
+test('keyboard navigation reaches login controls in order',async({page})=>{
+  await page.goto('/login');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link',{name:'TutBerry'})).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link',{name:'Инструменты'})).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('navigation').getByRole('link',{name:'Войти'})).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Имя пользователя')).toBeFocused();
+  await page.keyboard.type(username);
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Пароль')).toBeFocused();
+  await page.keyboard.type(password);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button',{name:'Войти',exact:true})).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{name:'Найти инструмент'})).toBeVisible();
+});
