@@ -42,7 +42,7 @@ def my_bookings(request):
 def cancel_booking(request, booking_id):
     reason = request.data.get("reason") if isinstance(request.data, dict) else None
     if not isinstance(reason, str) or not reason.strip() or len(reason) > 500:
-        return Response(problem(400, "Bad Request", "Cancellation reason is required", errors={"reason": ["Enter a reason (1–500 characters)"]}), status=400)
+        return Response(problem(400, "Bad Request", "Cancellation reason is required", errors={"reason": ["Enter a reason (1–500 characters)"]}, problem_type="urn:tutberry:problem:invalid-reason"), status=400, content_type="application/problem+json")
     with transaction.atomic():
         row = BookingRecord.objects.select_for_update().filter(id=booking_id, tenant_id=tenant(request)).first()
         if row is None:
@@ -51,7 +51,7 @@ def cancel_booking(request, booking_id):
             aggregate = Booking(row.id, row.listing_id, row.tenant_id, RentalPeriod(row.start_date, row.end_date),
                                 BookingPrice(row.rent, row.deposit), BookingStatus(row.status)).cancel(reason)
         except (BookingError, ValueError):
-            return Response(problem(409, "Conflict", "Booking cannot be cancelled"), status=409)
+            return Response(problem(409, "Conflict", "Booking cannot be cancelled", problem_type="urn:tutberry:problem:cannot-cancel"), status=409, content_type="application/problem+json")
         row.status = aggregate.status.value
         row.cancellation_reason = aggregate.cancellation_reason
         row.save(update_fields=["status", "cancellation_reason"])

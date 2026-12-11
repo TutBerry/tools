@@ -1,4 +1,4 @@
-import { ApiError, ContractError, messages } from './errors';
+import { ApiError, ContractError, messages, problemMessage } from './errors';
 import { validateResponse } from './validate';
 import type { TokenPair } from './types';
 let access = '';
@@ -34,7 +34,7 @@ export async function request<T>(path:string,operation:string,options:Options={}
     const payload:unknown=await response.json().catch(()=>null);
     if(!response.ok){
       const problem=payload&&typeof payload==='object'?payload as Record<string,unknown>:{};
-      throw new ApiError(response.status,messages[response.status]??'Сервер недоступен. Повторите позже.',String(problem.request_id??requestId),problem.errors&&typeof problem.errors==='object'?problem.errors as Record<string,unknown>:{},response.headers.get('Retry-After')??'');
+      throw new ApiError(response.status,problemMessage(problem.type,response.status),String(problem.request_id??requestId),problem.errors&&typeof problem.errors==='object'?problem.errors as Record<string,unknown>:{},response.headers.get('Retry-After')??'');
     }
     if(payload===null)throw new ContractError(operation,requestId);
     return validateResponse<T>(operation,response.status,payload,requestId);

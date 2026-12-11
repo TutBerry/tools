@@ -53,7 +53,7 @@ def create_booking(request):
         try:
             key = uuid.UUID(raw_key)
         except ValueError:
-            return Response(problem(400, "Bad Request", "Invalid Idempotency-Key"), status=400)
+            return Response(problem(400, "Bad Request", "Invalid Idempotency-Key", problem_type="urn:tutberry:problem:invalid-idempotency-key"), status=400)
     fingerprint = hashlib.sha256(f'{values["listing_id"]}:{values["start_date"]}:{values["end_date"]}'.encode()).hexdigest()
     with transaction.atomic():
         record = None
@@ -61,7 +61,7 @@ def create_booking(request):
             record, created = BookingIdempotencyRecord.objects.get_or_create(tenant_id=tenant_id, key=key, defaults={"fingerprint": fingerprint})
             record = BookingIdempotencyRecord.objects.select_for_update().get(pk=record.pk)
             if record.fingerprint != fingerprint:
-                return Response(problem(409, "Conflict", "Idempotency key already used for different input"), status=409)
+                return Response(problem(409, "Conflict", "Idempotency key already used for different input", problem_type="urn:tutberry:problem:idempotency-conflict"), status=409)
             if not created and record.response:
                 return Response(record.response, status=200)
         try:
@@ -70,11 +70,11 @@ def create_booking(request):
             )
         except ListingRecord.DoesNotExist:
             BOOKING_REJECTIONS.labels("listing_missing").inc()
-            return Response(problem(404, "Not Found", "Active listing not found"), status=404, content_type="application/problem+json")
+            return Response(problem(404, "Not Found", "Active listing not found", problem_type="urn:tutberry:problem:listing-not-found"), status=404, content_type="application/problem+json")
 
         if listing.owner_id == tenant_id:
             BOOKING_REJECTIONS.labels("own_listing").inc()
-            return Response(problem(403, "Forbidden", "Cannot book your own listing"), status=403, content_type="application/problem+json")
+            return Response(problem(403, "Forbidden", "Cannot book your own listing", problem_type="urn:tutberry:problem:own-listing"), status=403, content_type="application/problem+json")
         # The listing row is locked for this transaction. Owner-side calendar
         # writes must take the same lock to serialize changes with bookings.
         blocked = ListingAvailabilityRecord.objects.filter(
@@ -86,7 +86,7 @@ def create_booking(request):
         if blocked:
             BOOKING_REJECTIONS.labels("blocked_dates").inc()
             return Response(
-                problem(409, "Conflict", "Selected dates are blocked by the owner"),
+                problem(409, "Conflict", "Selected dates are blocked by the owner", problem_type="urn:tutberry:problem:dates-blocked"),
                 status=409,
                 content_type="application/problem+json",
             )
@@ -104,7 +104,7 @@ def create_booking(request):
             )
         except BookingError as exc:
             BOOKING_REJECTIONS.labels("unavailable" if "unavailable" in str(exc).lower() else "invalid_booking").inc()
-            return Response(problem(409 if "unavailable" in str(exc).lower() else 400, "Conflict" if "unavailable" in str(exc).lower() else "Bad Request", str(exc)), status=409 if "unavailable" in str(exc).lower() else 400, content_type="application/problem+json")
+            return Response(problem(409 if "unavailable" in str(exc).lower() else 400, "Conflict" if "unavailable" in str(exc).lower() else "Bad Request", str(exc), problem_type="urn:tutberry:problem:dates-unavailable" if "unavailable" in str(exc).lower() else "urn:tutberry:problem:invalid-booking"), status=409 if "unavailable" in str(exc).lower() else 400, content_type="application/problem+json")
 
         AuditRecord.objects.create(actor_id=tenant_id, object_id=booking.id, action="booking.created", request_id=getattr(request, "request_id", ""))
 

@@ -83,3 +83,17 @@ test('unknown booking status is shown read-only',async({page})=>{
   await expect(page.getByRole('article')).toContainText('future_status');
   await expect(page.getByRole('button',{name:'Отменить бронирование'})).toHaveCount(0);
 });
+
+test('consumer rejects missing listing title',async({page})=>{
+  await login(page);
+  await search(page,'2039-04-01','2039-04-02');
+  await page.route('**/api/bookings',async route=>{
+    const response=await route.fetch();
+    const body=await response.json();
+    delete body.listing_title;
+    await route.fulfill({response,json:body});
+  });
+  await page.getByRole('article').filter({has:page.getByRole('heading',{name:listing,exact:true})}).getByRole('button',{name:'Забронировать'}).click();
+  await page.getByRole('button',{name:'Подтвердить бронирование'}).click();
+  await expect(page.getByRole('alert')).toContainText('Сервер прислал данные в неожиданном формате');
+});

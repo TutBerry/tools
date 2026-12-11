@@ -5,6 +5,7 @@ import { hasSession,login,logout,subscribeAuth } from './api/client';
 import { searchListings,createBooking,myBookings,cancelBooking } from './api/operations';
 import type { Booking,BookingCreated,ListingList,Listing } from './api/types';
 import { AsyncBoundary,ErrorNotice } from './components/AsyncBoundary';
+import { fieldMessage } from './api/errors';
 import { useAsyncState } from './hooks/useAsyncState';
 function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function useAuth(){return useSyncExternalStore(subscribeAuth,hasSession);}
@@ -30,7 +31,7 @@ function Search(){
 function BookingCard({booking,onChanged}:{booking:Booking;onChanged:()=>void}){
   const [reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null);
   async function submit(e:FormEvent){e.preventDefault();if(busy)return;setBusy(true);setError(null);try{await cancelBooking(booking.id,reason);onChanged();}catch(e){setError(e);}finally{setBusy(false);}}
-  return <article><h2>{booking.listing_title}</h2><p>{booking.start_date} — {booking.end_date}</p><p>Статус: {booking.status} · {booking.total} ₽</p>{['pending','approved'].includes(booking.status)&&<form onSubmit={submit}><label>Причина отмены<input required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><button disabled={busy}>Отменить бронирование</button></form>}{error!==null&&<ErrorNotice error={error}/>}</article>;
+  return <article><h2>{booking.listing_title}</h2><p>{booking.start_date} — {booking.end_date}</p><p>Статус: {booking.status} · {booking.total} ₽</p>{['pending','approved'].includes(booking.status)&&<form onSubmit={submit}><label>Причина отмены<input required maxLength={500} value={reason} aria-invalid={Boolean(fieldMessage(error,"reason"))} aria-describedby={fieldMessage(error,"reason")? "reason-"+booking.id:undefined} onChange={e=>{setReason(e.target.value);setError(null);}}/>{fieldMessage(error,"reason")&&<span role="alert" id={"reason-"+booking.id}>{fieldMessage(error,"reason")}</span>}</label><button disabled={busy}>Отменить бронирование</button></form>}{error!==null&&<ErrorNotice error={error}/>}</article>;
 }
 function Bookings(){const {state,run}=useAsyncState<{items:Booking[]}>();useEffect(()=>{void run(myBookings);},[run]);return <section><h1>Мои бронирования</h1><AsyncBoundary state={state} isEmpty={d=>!d.items.length} empty={<p>У вас пока нет бронирований. <Link to="/">Найти инструмент</Link></p>} retry={()=>run(myBookings)}>{d=><div className="cards">{d.items.map(booking=><BookingCard key={booking.id} booking={booking} onChanged={()=>void run(myBookings)}/>)}</div>}</AsyncBoundary></section>;}
 export function App(){const auth=useAuth();return <><header><Link className="brand" to="/">TutBerry</Link><nav aria-label="Основная навигация"><Link to="/">Инструменты</Link>{auth?<><Link to="/bookings">Мои бронирования</Link><button onClick={logout}>Выйти</button></>:<Link to="/login">Войти</Link>}</nav></header><main><Routes><Route path="/" element={<Search/>}/><Route path="/login" element={auth?<Navigate to="/" replace/>:<Login/>}/><Route path="/bookings" element={auth?<Bookings/>:<Navigate to="/login" replace/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></main></>;}
