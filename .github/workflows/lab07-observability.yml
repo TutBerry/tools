@@ -182,6 +182,7 @@ jobs:
           sleep 1
           kill -0 "$request_pid"
           docker compose stop api
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq api)")" = 0
           wait "$request_pid"
           wait "$lock_pid"
           test "$(cat evidence/shutdown-status.txt)" = 200

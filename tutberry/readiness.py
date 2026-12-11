@@ -6,6 +6,7 @@ from django.http import JsonResponse
 
 from tutberry.adapters.valkey_cache import client_for
 from tutberry.metrics import READY
+from tutberry.server import DRAIN_FILE
 
 
 def database_probe():
@@ -28,6 +29,9 @@ def broker_probe():
     broker.close()
 
 def ready(request):
+    if DRAIN_FILE.exists():
+        READY.set(0)
+        return JsonResponse({"status": "unavailable", "checks": {}, "reason": "draining", "version": settings.APP_VERSION}, status=503)
     checks = {}
     overall = "ok"
     for name, essential, probe in (

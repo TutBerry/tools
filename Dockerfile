@@ -27,4 +27,4 @@ ARG APP_VERSION=0.0.0-dev
 ENV APP_VERSION=$APP_VERSION
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2).close()"
-CMD ["gunicorn", "tutberry.wsgi:application", "--bind", "0.0.0.0:8080", "--access-logfile", "-"]
+CMD ["python", "-m", "tutberry.server"]
