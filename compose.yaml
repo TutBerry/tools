@@ -25,6 +25,14 @@ services:
         condition: service_started
       broker:
         condition: service_started
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports: ["127.0.0.1:8081:80"]
+    depends_on:
+      api:
+        condition: service_started
   worker:
     stop_grace_period: 40s
     <<: *app
