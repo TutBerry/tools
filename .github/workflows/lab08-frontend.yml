@@ -15,8 +15,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run schemas
+      - name: Verify generated files are up to date
+        run: git diff --exit-code -- src/api/schemas.generated.json src/api/validators.generated.js
       - name: Reject unsafe HTML rendering
         run: '! grep -R -n dangerouslySetInnerHTML src --exclude=schemas.generated.json'
       - run: npm run lint
@@ -60,7 +62,7 @@ jobs:
       - name: Install browser dependencies
         working-directory: frontend
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
       - name: Verify strict frontend security headers
         run: |
           curl -fsSI http://localhost:8081/ | tee frontend-headers.txt
