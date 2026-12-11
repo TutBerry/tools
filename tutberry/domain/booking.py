@@ -10,6 +10,10 @@ class BookingError(ValueError):
     """Invalid booking domain operation."""
 
 
+class DatesUnavailable(BookingError):
+    """Requested rental dates conflict with an existing booking."""
+
+
 class BookingStatus(str, Enum):
     PENDING = "pending"
     APPROVED = "approved"

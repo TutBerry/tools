@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, lab05-quality, lab-06, lab-07, lab-08]
+    branches: [main, lab05-quality, lab-06, lab-07, lab-08, lab-09a]
     tags: ["v*"]
   pull_request:
 
@@ -73,6 +73,9 @@ jobs:
 
       - name: Verify Must requirement traceability
         run: python scripts/check_traceability.py
+
+      - name: Check booking error classification
+        run: python scripts/check_booking_error_boundaries.py
 
       - name: Ruff lint
         run: python -m ruff check tutberry tests --no-cache --exclude tutberry/migrations --ignore EXE002,RUF012

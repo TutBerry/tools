@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from tutberry.adapters.sql_booking import SqlBookingRepository
 from tutberry.api_errors import problem
-from tutberry.domain.booking import BookingError
+from tutberry.domain.booking import BookingError, DatesUnavailable
 from tutberry.metrics import BOOKING_REJECTIONS
 from tutberry.models import (
     AuditRecord,
@@ -102,9 +102,18 @@ def create_booking(request):
                     deposit=listing.deposit,
                 )
             )
+        except DatesUnavailable as exc:
+            BOOKING_REJECTIONS.labels("unavailable").inc()
+            return Response(
+                problem(409, "Conflict", str(exc), problem_type="urn:tutberry:problem:dates-unavailable"),
+                status=409, content_type="application/problem+json",
+            )
         except BookingError as exc:
-            BOOKING_REJECTIONS.labels("unavailable" if "unavailable" in str(exc).lower() else "invalid_booking").inc()
-            return Response(problem(409 if "unavailable" in str(exc).lower() else 400, "Conflict" if "unavailable" in str(exc).lower() else "Bad Request", str(exc), problem_type="urn:tutberry:problem:dates-unavailable" if "unavailable" in str(exc).lower() else "urn:tutberry:problem:invalid-booking"), status=409 if "unavailable" in str(exc).lower() else 400, content_type="application/problem+json")
+            BOOKING_REJECTIONS.labels("invalid_booking").inc()
+            return Response(
+                problem(400, "Bad Request", str(exc), problem_type="urn:tutberry:problem:invalid-booking"),
+                status=400, content_type="application/problem+json",
+            )
 
         AuditRecord.objects.create(actor_id=tenant_id, object_id=booking.id, action="booking.created", request_id=getattr(request, "request_id", ""))
 

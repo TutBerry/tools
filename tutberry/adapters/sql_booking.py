@@ -9,9 +9,9 @@ from django.db import IntegrityError, connection
 
 from tutberry.domain.booking import (
     Booking,
-    BookingError,
     BookingPrice,
     BookingStatus,
+    DatesUnavailable,
     RentalPeriod,
 )
 
@@ -57,7 +57,7 @@ class SqlBookingRepository:
         except IntegrityError as exc:
             # PostgreSQL SQLSTATE 23P01: exclusion constraint violation.
             if getattr(getattr(exc, "__cause__", None), "sqlstate", None) == "23P01":
-                raise BookingError("Requested dates are unavailable") from exc
+                raise DatesUnavailable("Requested dates are unavailable") from exc
             raise
 
     def find_overlapping(self, listing_id: UUID, period: RentalPeriod) -> list[Booking]:

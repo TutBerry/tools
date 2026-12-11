@@ -1,9 +1,9 @@
 name: Lab 8 React frontend
 on:
   push:
-    branches: [lab-08]
+    branches: [lab-08, lab-09a]
   pull_request:
-    branches: [lab-08]
+    branches: [lab-08, lab-09a]
 jobs:
   frontend:
     runs-on: ubuntu-24.04
