@@ -5,7 +5,13 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
-from tutberry.domain.booking import Booking, BookingError, BookingPrice, DatesUnavailable, RentalPeriod
+from tutberry.domain.booking import (
+    Booking,
+    BookingError,
+    BookingPrice,
+    DatesUnavailable,
+    RentalPeriod,
+)
 
 
 class BookingRepository(Protocol):
