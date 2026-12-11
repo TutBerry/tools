@@ -55,7 +55,7 @@ services:
       RABBITMQ_DEFAULT_USER: tutberry
       RABBITMQ_DEFAULT_PASS: tutberry
     ports: ["127.0.0.1:15672:15672"]
-    volumes: ["brokerdata:/var/lib/rabbitmq"]
+    volumes: ["brokerdata:/var/lib/rabbitmq", "./observability/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
       interval: 5s

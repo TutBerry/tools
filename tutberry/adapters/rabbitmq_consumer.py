@@ -52,7 +52,7 @@ class RabbitMqConsumer:
                 if claim is Claim.IN_PROGRESS:
                     raise LeaseHeld()
                 claimed = True
-            with trace.get_tracer(__name__).start_as_current_span('event.consume', context=propagate.extract(headers)):
+            with trace.get_tracer(__name__).start_as_current_span('event.consume', context=propagate.extract(headers), kind=trace.SpanKind.CONSUMER):
                 self.handler.handle(kind, payload)
             if claimed:
                 self.processed.mark_done(event_id, self.keep)

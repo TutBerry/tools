@@ -57,7 +57,9 @@ jobs:
           docker compose stop broker
           check broker-down 200 degraded
           jq -e '.checks.broker.status == "degraded"' evidence/broker-down.json
-          curl -fsS -u "brokerexercise:$broker_password" -H 'Content-Type: application/json' -d "{\"listing_id\":\"$listing\",\"start_date\":\"2036-01-01\",\"end_date\":\"2036-01-02\"}" http://localhost:8080/api/bookings > evidence/broker-booking.json
+          event_trace=$(openssl rand -hex 16)
+          event_parent=$(openssl rand -hex 8)
+          curl -fsS -H "traceparent: 00-$event_trace-$event_parent-01" -u "brokerexercise:$broker_password" -H 'Content-Type: application/json' -d "{\"listing_id\":\"$listing\",\"start_date\":\"2036-01-01\",\"end_date\":\"2036-01-02\"}" http://localhost:8080/api/bookings > evidence/broker-booking.json
           booking=$(jq -er '.id' evidence/broker-booking.json)
           event_state() {
             docker compose exec -T -e EXERCISE_BOOKING="$booking" api python manage.py shell -c "import os; from tutberry.models import OutboxRecord; r=OutboxRecord.objects.get(payload__booking_id=os.environ['EXERCISE_BOOKING']); print('published' if r.published_at else 'pending')" | tail -1
@@ -73,6 +75,19 @@ jobs:
           done
           test "$(event_state)" = published
           echo published >> evidence/broker-outbox-state.txt
+          for i in $(seq 1 40); do
+            if curl -fsS "http://localhost:16686/api/traces/$event_trace" > evidence/event-trace.json && jq -e 'any(.data[]?; ([.spans[].operationName] | index("outbox.enqueue")) != null and ([.spans[].operationName] | index("outbox.publish")) != null and ([.spans[].operationName] | index("event.consume")) != null)' evidence/event-trace.json; then break; fi
+            sleep 2
+          done
+          jq -e 'any(.data[]?; ([.spans[].operationName] | index("outbox.enqueue")) != null and ([.spans[].operationName] | index("outbox.publish")) != null and ([.spans[].operationName] | index("event.consume")) != null)' evidence/event-trace.json
+          for i in $(seq 1 12); do
+            curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=rabbitmq_queue_messages_ready{queue="booking.notifications"}' > evidence/rabbitmq-queue.json
+            if jq -e '.data.result | length > 0' evidence/rabbitmq-queue.json; then break; fi
+            sleep 5
+          done
+          jq -e '.data.result | length > 0' evidence/rabbitmq-queue.json
+          curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=rabbitmq_queue_messages{queue="booking.notifications.dlq"}' > evidence/rabbitmq-dlq.json
+          jq -e '.data.result | length > 0' evidence/rabbitmq-dlq.json
           date -u
           for i in $(seq 1 30); do
             curl -fsS -o /dev/null -w '%{time_total}\n' 'http://localhost:8080/api/listings?start_date=2030-01-01&end_date=2030-01-02'
