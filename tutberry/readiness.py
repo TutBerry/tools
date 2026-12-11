@@ -1,7 +1,7 @@
 """Readiness distinguishes essential and optional dependencies."""
 import pika
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.http import JsonResponse
 
 from tutberry.adapters.valkey_cache import client_for
@@ -10,7 +10,8 @@ from tutberry.server import DRAIN_FILE
 
 
 def database_probe():
-    with connection.cursor() as cursor:
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SET LOCAL statement_timeout = 1000")
         cursor.execute("SELECT 1")
 
 def cache_probe():

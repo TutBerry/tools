@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 def main():
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "tutberry.settings")
     django.setup()
+    from django.db import connections
+    from opentelemetry import trace
     from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
 
     from tutberry.tracing import configure_tracing
@@ -40,7 +42,12 @@ def main():
         connection = None
         cache_client = None
         try:
-            connection = pika.BlockingConnection(pika.URLParameters(settings.BROKER_URL))
+            params = pika.URLParameters(settings.BROKER_URL)
+            params.connection_attempts = 1
+            params.socket_timeout = 1
+            params.stack_timeout = 2
+            params.blocked_connection_timeout = 5
+            connection = pika.BlockingConnection(params)
             cache_client = client_for(settings.CACHE_URL)
             consumer = RabbitMqConsumer(
                 connection.channel(), "booking.notifications",
@@ -67,6 +74,10 @@ def main():
                 cache_client.close()
             if connection is not None and connection.is_open:
                 connection.close()
+    connections.close_all()
+    provider = trace.get_tracer_provider()
+    if hasattr(provider, "force_flush"):
+        provider.force_flush(timeout_millis=5000)
 
 
 if __name__ == "__main__":

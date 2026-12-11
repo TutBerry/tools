@@ -209,6 +209,12 @@ jobs:
           done
           curl -fsS http://localhost:8080/health
           wait_alert inactive
+      - name: Verify idle worker shutdown
+        run: |
+          set -euo pipefail
+          timeout 20s docker compose stop worker
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq worker)")" = 0
+          docker compose start worker
       - name: Collect logs
         if: always()
         run: |

@@ -1,5 +1,4 @@
 """Run Gunicorn with a readiness-first drain before graceful termination."""
-import os
 import signal
 import subprocess
 import sys
