@@ -25,7 +25,7 @@ def test_booking_rejection_contract(scenario, expected_status, expected_type, me
     tenant = uuid.uuid5(uuid.NAMESPACE_URL, f"tutberry:user:{user.pk}")
     listing = ListingRecord.objects.create(
         owner_id=tenant if scenario == "own" else uuid.uuid4(),
-        title="Drill", daily_rate=Decimal("100"), deposit=Decimal("50"),
+        title="Drill", daily_rate=Decimal(100), deposit=Decimal(50),
         status="active",
     )
     client = APIClient()
@@ -61,8 +61,8 @@ def test_booking_rejection_contract(scenario, expected_status, expected_type, me
 def test_success_and_replay_contract():
     user = User.objects.create_user(username="characterisation-replay")
     listing = ListingRecord.objects.create(
-        owner_id=uuid.uuid4(), title="Drill", daily_rate=Decimal("100"),
-        deposit=Decimal("50"), status="active",
+        owner_id=uuid.uuid4(), title="Drill", daily_rate=Decimal(100),
+        deposit=Decimal(50), status="active",
     )
     client = APIClient()
     client.force_authenticate(user=user)
