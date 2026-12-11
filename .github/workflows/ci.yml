@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, lab05-quality, lab-06, lab-07, lab-08, lab-09a]
+    branches: [main, lab05-quality, lab-06, lab-07, lab-08, lab-09a, lab-09b]
     tags: ["v*"]
   pull_request:
 
@@ -76,6 +76,9 @@ jobs:
 
       - name: Check booking error classification
         run: python scripts/check_booking_error_boundaries.py
+
+      - name: Verify domain context boundaries
+        run: python scripts/check_context_boundaries_smoke.py
 
       - name: Ruff lint
         run: python -m ruff check tutberry tests --no-cache --exclude tutberry/migrations --ignore EXE002,RUF012
