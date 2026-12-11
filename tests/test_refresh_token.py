@@ -9,7 +9,7 @@ from tutberry.jwt_auth import issue_access_token, issue_refresh_token
 
 
 @pytest.mark.django_db
-@override_settings(JWT_SIGNING_KEY="test-signing-key-with-at-least-32-bytes")
+@override_settings(JWT_SIGNING_KEY="x" * 32)
 def test_refresh_and_access_are_not_interchangeable(monkeypatch):
     cache = Mock()
     cache.eval.return_value = 1
